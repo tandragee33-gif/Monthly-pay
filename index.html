@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>Monthly Pay & Winter Service Tracker</title>
+ <!-- Tailwind CSS via CDN (No build step required for GitHub Pages) -->
+ <script src="https://cdn.tailwindcss.com"></script>
+ <!-- Google Font: Inter -->
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+ <style>
+ body {
+ font-family: 'Inter', sans-serif;
+ }
+ ::-webkit-scrollbar {
+ width: 6px;
+ height: 6px;
+ }
+ ::-webkit-scrollbar-track {
+ background: #f1f5f9;
+ border-radius: 9999px;
+ }
+ ::-webkit-scrollbar-thumb {
+ background: #cbd5e1;
+ border-radius: 9999px;
+ }
+ ::-webkit-scrollbar-thumb:hover {
+ background: #94a3b8;
+ }
+ </style>
+<style id="simple">
+header h1 + p, #today-btn, #export-csv-btn, #load-demo-btn, #live-preview-pill, #toggle-bank-holiday-btn,
+div:has(> #entry-notes), div:has(> div > #quick-ft-wage),
+section[aria-label="Monthly Pay Summary"] > div:last-child > div:not(:last-child),
+th:nth-child(4), th:nth-child(5), #entries-table-body td:nth-child(4):not([colspan]), #entries-table-body td:nth-child(5),
+#table-base-total, #table-nda-total { display: none !important; }
+section[aria-label="Monthly Pay Summary"] > div:last-child { display: block !important; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+ <!-- Toast Notification Container (Replaces alert()) -->
+ <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+ <!-- Confirmation Modal (Replaces window.confirm()) -->
+ <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+ <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+ <h3 id="confirm-title" class="text-lg font-semibold text-slate-900">Confirm Action</h3>
+ <p id="confirm-message" class="text-sm text-slate-600 mt-2">Are you sure you want to proceed?</p>
+ <div class="mt-6 flex justify-end gap-3">
+ <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+ Cancel
+ </button>
+  <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 transition">
+ Confirm
+ </button>
+ </div>
+ </div>
+ </div>
+ <!-- Top Navigation Header -->
+ <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+ <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+ <!-- Brand / Title -->
+ <div class="flex items-center gap-3">
+ <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+ <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+ <path stroke-linecap="round" stroke-linejoin="round" d="M14.121 7.629A3 3 0 0 0 9.017 9.43c-.023.212-.002.425.028.636l.506 3.541a4.5 4.5 0 0 1-.43 2.65L9 16.5l1.539-.513a2.25 2.25 0 0 1 1.422 0l.655.218a2.25 2.25 0 0 0 1.718-.122L15 15.75M8.25 12H12m9 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+ </svg>
+ </div>
+ <div>
+ <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Monthly Pay & Winter Service Tracker</h1>
+ <p class="text-xs text-slate-500">Full-Time Wage + Winter Service Shifts, Standby, Call-Outs & NICS Cut-Off</p>
+ </div>
+ </div>
+ <!-- Month Selector & Header Actions -->
+ <div class="flex flex-col sm:items-end gap-1.5">
+ <div class="flex flex-wrap items-center gap-2">
+ <!-- Month Picker Control -->
+ <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+ <button id="prev-month-btn" type="button" title="Previous Month" class="p-2 rounded-lg text-slate-600 hover:bg-white hover:text-indigo-600 hover:shadow-sm transition">
+ <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+ <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+ </svg>
+ </button>
+ <input type="month" id="month-selector" class="bg-transparent text-sm font-semibold text-slate-800 px-2 py-1 focus:outline-none cursor-pointer" />
+ <button id="next-month-btn" type="button" title="Next Month" class="p-2 rounded-lg text-slate-600 hover:bg-white hover:text-indigo-600 hover:shadow-sm transition">
+ <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+ <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+  </svg>
+ </button>
+ </div>
+ <button id="today-btn" type="button" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition">
+ Today
+ </button>
+ <button id="toggle-settings-btn" type="button" class="px-3.5 py-2 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition flex items-center gap-1.5">
+ <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+ <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+ </svg>
+ Wages & Rates
+ </button>
+ <button id="export-csv-btn" type="button" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition">
+ Export CSV
+ </button>
+ <button id="export-json-btn" type="button" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition">
+ Backup JSON
+ </button>
+ <label class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition cursor-pointer">
+ Restore JSON
+ <input type="file" id="import-json-input" accept=".json" class="hidden" />
+ </label>
+ </div>
+ <!-- Active NICS Pay-Period Cut-Off Window -->
+ <p id="pay-period-banner" class="text-[11px] font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-lg">
+ Pay period: —
+ </p>
+ </div>
+ </div>
+ </header>
+ <!-- Main Workspace -->
+ <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+ <!-- Collapsible Wages & Rates Drawer -->
+  <section id="settings-panel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+ <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+ <div>
+ <h2 class="text-sm font-bold text-slate-900">Wages, Winter Service 25/26 Rates, Cut-Off & Bank Holidays</h2>
+ <p class="text-xs text-slate-500">All changes are saved automatically in your browser.</p>
+ </div>
+ <button id="close-settings-btn" type="button" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-600 hover:text-slate-900 transition">
+ Done
+ </button>
+ </div>
+ <div class="p-5 space-y-5">
+ <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+ <!-- 1. Full-Time Gross Monthly Wage -->
+ <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+ <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600">1. Full-Time Gross Wage</h3>
+ <div>
+ <label for="setting-ft-wage" class="block text-xs font-medium text-slate-700 mb-1">Monthly Gross Salary (£)</label>
+ <input type="number" step="0.01" min="0" id="setting-ft-wage"
+ class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-semibold" />
+ </div>
+<div class="flex flex-col gap-2 pt-1">
+ <button type="button" id="apply-ft-from-selected-btn"
+ class="w-full px-3 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition">
+ This Month &amp; Future
+ </button>
+ <p class="text-[11px] text-slate-500 text-center">Past months stay unchanged.</p>
+ </div>
+ </div>
+ <!-- 2. Winter Service Hourly Rates (25/26) -->
+ <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+ <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-700">2. Hourly Rates (25/26)</h3>
+ <div>
+ <label for="rate-hourly-weekday" class="block text-xs font-medium text-slate-700 mb-1">Weekday (£/hr)</label>
+ <input type="number" step="0.01" min="0" id="rate-hourly-weekday"
+ class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" />
+ </div>
+ <div>
+ <label for="rate-hourly-saturday" class="block text-xs font-medium text-slate-700 mb-1">Saturday (£/hr)</label>
+ <input type="number" step="0.01" min="0" id="rate-hourly-saturday"
+  class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" />
+ </div>
+ <div>
+ <label for="rate-hourly-sunday" class="block text-xs font-medium text-slate-700 mb-1">Sunday & Bank Holiday (£/hr)</label>
+ <input type="number" step="0.01" min="0" id="rate-hourly-sunday"
+ class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" />
+ </div>
+ </div>
+ <!-- 3. Winter Service Standby / On-Call Rates (25/26) -->
+ <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+ <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700">3. Standby Rates (25/26)</h3>
+ <div>
+ <label for="rate-standby-weekday" class="block text-xs font-medium text-slate-700 mb-1">Weekday Standby (£)</label>
+ <input type="number" step="0.01" min="0" id="rate-standby-weekday"
+ class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" />
+ </div>
+ <div>
+ <label for="rate-standby-weekend" class="block text-xs font-medium text-slate-700 mb-1">Weekend Standby (£)</label>
+ <input type="number" step="0.01" min="0" id="rate-standby-weekend"
+ class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" />
+ </div>
+ <div>
+ <label for="rate-standby-bank" class="block text-xs font-medium text-slate-700 mb-1">Bank / Public Holiday (£)</label>
+ <input type="number" step="0.01" min="0" id="rate-standby-bank"
+ class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" />
+ </div>
+ <button type="button" id="quick-fill-weekly-standby-btn"
+ class="w-full px-3 py-1.5 text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-xl transition">
+ + Quick-Add Normal Standby Week (£166.50)
+ </button>
+ </div>
+ <!-- 4. NICS Timecard Cut-Off & Deductions -->
+ <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+ <h3 class="text-xs font-bold uppercase tracking-wider text-rose-700">4. Cut-Off & Deductions</h3>
+ <div>
+ <label for="setting-cutoff-day" class="block text-xs font-medium text-slate-700 mb-1">Default Cut-Off Day (1–28)</label>
+ <input type="number" min="1" max="28" id="setting-cutoff-day"
+  class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none" />
+ </div>
+ <div>
+ <label for="setting-month-cutoff-override" class="block text-xs font-medium text-slate-700 mb-1">Override Cut-Off for <span id="cutoff-override-month-label" class="font-semibold">Selected Month</span></label>
+ <div class="flex gap-1.5">
+ <input type="date" id="setting-month-cutoff-override"
+ class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none" />
+ <button type="button" id="clear-month-cutoff-override-btn" title="Clear Override"
+ class="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+ Clear
+ </button>
+ </div>
+ </div>
+ <div class="pt-2 border-t border-slate-200 space-y-2">
+ <label class="flex items-center justify-between cursor-pointer select-none">
+ <span class="text-xs font-semibold text-slate-700">Alpha Pension (4.60%–8.35%)</span>
+ <input type="checkbox" id="setting-alpha-enabled" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300" />
+ </label>
+ <label class="flex items-center justify-between cursor-pointer select-none">
+ <span class="text-xs font-semibold text-slate-700">National Insurance (8% / 2%)</span>
+ <input type="checkbox" id="setting-ni-enabled" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300" />
+ </label>
+ </div>
+ </div>
+ </div>
+ <!-- 5. Bank & Privilege Holidays Manager -->
+ <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3">
+ <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+ <div>
+ <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">5. Northern Ireland Bank & Privilege Holidays (2025–2027)</h3>
+ <p class="text-[11px] text-slate-500">Dates in this list automatically receive Bank Holiday rates (£26.75/hr worked &amp; £46.36 standby).</p>
+ </div>
+ <div class="flex flex-wrap items-center gap-2">
+ <input type="date" id="new-bh-date" class="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none" />
+ <input type="text" id="new-bh-name" placeholder="Holiday name (e.g. Privilege Day)" class="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none w-48" />
+ <button type="button" id="add-bh-btn" class="px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition">
+ + Add Holiday
+  </button>
+ </div>
+ </div>
+ <div id="bank-holidays-list" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto pt-1">
+ <!-- Populated dynamically -->
+ </div>
+ </div>
+ </div>
+ </section>
+ <!-- Summary Metric Cards -->
+ <section aria-label="Monthly Pay Summary" class="space-y-3">
+ <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+ <h2 class="text-sm font-semibold text-slate-600 uppercase tracking-wider">
+ Summary for <span id="display-month-label" class="text-indigo-600 font-bold">—</span>
+ </h2>
+ <div class="flex items-center gap-2 text-xs text-slate-500">
+ <span>Full-Time Gross:</span>
+ <div class="relative inline-flex items-center">
+ <span class="absolute left-2.5 text-slate-400 font-medium">£</span>
+ <input type="number" step="0.01" min="0" id="quick-ft-wage"
+ class="w-32 pl-6 pr-2 py-1 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
+ </div>
+ </div>
+ </div>
+ <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+ <!-- Card 1: Full-Time Gross Wage -->
+ <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+ <div class="flex items-center justify-between">
+ <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Full-Time Gross</span>
+ <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-600">Fixed Salary</span>
+ </div>
+ <div class="mt-3">
+ <div id="summary-ft-wage" class="text-2xl font-bold text-slate-900">£0.00</div>
+ <p class="text-xs text-slate-500 mt-1" id="summary-combined-gross-note">Combined Gross: £0.00</p>
+ </div>
+ </div>
+ <!-- Card 2: Part-Time Gross (Hourly + NDA + Standby) -->
+ <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm flex flex-col justify-between">
+ <div class="flex items-center justify-between">
+ <span class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Part-Time Gross</span>
+ <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-emerald-700" id="summary-shift-hours">0.00 hrs</span>
+  </div>
+ <div class="mt-3">
+ <div id="summary-pt-subtotal" class="text-2xl font-bold text-emerald-700">£0.00</div>
+ <p class="text-xs text-slate-500 mt-1" id="summary-pt-components">Base £0.00 · NDA £0.00 · Standby £0.00</p>
+ </div>
+ </div>
+ <!-- Card 3: Deductions Breakdown -->
+ <div class="bg-white p-5 rounded-2xl border border-rose-200/80 shadow-sm flex flex-col justify-between">
+ <div class="flex items-center justify-between">
+ <span class="text-xs font-semibold text-rose-800 uppercase tracking-wider">Deductions</span>
+ <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-rose-50 text-rose-700" id="summary-alpha-tier-badge">Alpha 0%</span>
+ </div>
+ <div class="mt-3">
+ <div id="summary-total-deductions" class="text-2xl font-bold text-rose-600">-£0.00</div>
+ <p class="text-xs text-slate-600 mt-1" id="summary-deductions-breakdown">Tax £0.00 · NI £0.00 · Alpha £0.00</p>
+ </div>
+ </div>
+ <!-- Card 4: Estimated Net Take-Home Pay -->
+ <div class="bg-indigo-600 text-white p-5 rounded-2xl shadow-sm flex flex-col justify-between">
+ <div class="flex items-center justify-between">
+ <span class="text-xs font-semibold text-indigo-100 uppercase tracking-wider">Est. Net Take-Home</span>
+ <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-indigo-500 text-white" id="summary-pt-net-boost">+£0.00 net PT</span>
+ </div>
+ <div class="mt-3">
+ <div id="summary-net-total" class="text-2xl font-bold tracking-tight">£0.00</div>
+ <p id="summary-net-subtext" class="text-xs text-indigo-200 mt-1">Combined take-home pay</p>
+ </div>
+ </div>
+ </div>
+ </section>
+ <!-- Log Part-Time Shift, Standby or Call-Out Form -->
+ <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+ <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 mb-4">
+ <div>
+ <h3 id="form-heading" class="text-base font-semibold text-slate-900">Log Part-Time Shift, Standby or Call-Out</h3>
+ <p class="text-xs text-slate-500">Enter shift times or standby allowances. Night Duty Allowance applies +25% (20:00–23:00) and +33⅓% (23:00–06:00).</p>
+ </div>
+ <!-- Live Calculation Preview -->
+  <div id="live-preview-pill" class="inline-flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">
+ <span id="preview-day-badge" class="font-semibold text-indigo-600">Weekday</span>
+ <span>•</span>
+ <span id="preview-hours">0.00 hrs</span>
+ <span>•</span>
+ <span id="preview-base">Base: £0.00</span>
+ <span>•</span>
+ <span id="preview-nda" class="text-sky-700">NDA: £0.00</span>
+ <span>•</span>
+ <span id="preview-standby" class="text-amber-700">Standby: £0.00</span>
+ <span>•</span>
+ <span id="preview-pay" class="font-bold text-emerald-700">Total: £0.00</span>
+ </div>
+ </div>
+ <form id="entry-form" class="space-y-4">
+ <input type="hidden" id="editing-entry-id" value="" />
+ <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+ <!-- Date -->
+ <div class="lg:col-span-2">
+ <label for="entry-date" class="block text-xs font-medium text-slate-700 mb-1">Date</label>
+ <input type="date" id="entry-date" required
+ class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none" />
+ </div>
+ <!-- Day / Rate Override -->
+ <div class="lg:col-span-2">
+ <label for="entry-day-override" class="block text-xs font-medium text-slate-700 mb-1">Day Rate</label>
+ <select id="entry-day-override"
+ class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+ <option value="auto">Auto (From Date)</option>
+ <option value="weekday">Weekday</option>
+ <option value="saturday">Saturday</option>
+ <option value="sunday">Sunday</option>
+ <option value="bank_holiday">Bank Holiday</option>
+ </select>
+ </div>
+ <!-- Entry Type -->
+ <div class="lg:col-span-2">
+ <label for="entry-type" class="block text-xs font-medium text-slate-700 mb-1">Entry Type</label>
+ <select id="entry-type"
+ class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
+ <option value="shift">Shift / Worked Hours</option>
+  <option value="callout">Call-Out</option>
+ <option value="standby">Standby Only</option>
+ <option value="shift_standby">Shift + Standby</option>
+ </select>
+ </div>
+ <!-- Start Time -->
+ <div class="lg:col-span-2" id="start-time-wrapper">
+ <label for="entry-start" class="block text-xs font-medium text-slate-700 mb-1">Start Time</label>
+ <input type="time" id="entry-start" value="18:00"
+ class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none" />
+ </div>
+ <!-- End Time -->
+ <div class="lg:col-span-2" id="end-time-wrapper">
+ <label for="entry-end" class="block text-xs font-medium text-slate-700 mb-1">End Time</label>
+ <input type="time" id="entry-end" value="22:00"
+ class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none" />
+ </div>
+ <!-- Notes -->
+ <div class="sm:col-span-2 lg:col-span-2">
+ <label for="entry-notes" class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+ <input type="text" id="entry-notes" placeholder="Optional note"
+ class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none" />
+ </div>
+ </div>
+ <!-- NDA Toggle & Action Buttons -->
+ <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+ <div class="flex flex-wrap items-center gap-3">
+ <label id="nda-checkbox-label" class="inline-flex items-center gap-2 cursor-pointer select-none">
+ <input type="checkbox" id="entry-apply-nda" checked class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 border-slate-300" />
+ <span class="text-xs font-medium text-slate-700">Apply Night Duty Allowance (NDA)</span>
+ <span class="text-[11px] text-slate-400">(+25% 20:00–23:00, +33⅓% 23:00–06:00)</span>
+ </label>
+ <!-- One-Click Bank Holiday Toggle Button -->
+ <button type="button" id="toggle-bank-holiday-btn"
+  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 transition cursor-pointer select-none">
+ <span id="toggle-bh-icon">★</span>
+ <span id="toggle-bh-text">Bank Holiday</span>
+ </button>
+ </div>
+ <div class="flex flex-col sm:flex-row items-center gap-2.5">
+ <button type="button" id="cancel-edit-btn"
+ class="hidden w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition cursor-pointer">
+ Cancel Edit
+ </button>
+ <button type="submit" id="submit-entry-btn"
+ class="w-full sm:w-auto px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer shrink-0">
+ <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+ <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+ </svg>
+ <span id="submit-btn-text">Add Shift / Entry</span>
+ </button>
+ </div>
+ </div>
+ </form>
+ </section>
+ <!-- Simple Monthly Breakdown Table -->
+ <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+ <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+ <div>
+ <h3 class="text-base font-semibold text-slate-900">Monthly Breakdown Table</h3>
+ <p class="text-xs text-slate-500">All logged shifts, standby allowances, and call-outs falling in the selected pay period.</p>
+ </div>
+ <button id="load-demo-btn" type="button" class="self-start sm:self-auto px-3 py-1.5 text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition">
+ Load Sample Entries
+ </button>
+ </div>
+ <div class="overflow-x-auto">
+ <table class="w-full text-left border-collapse">
+ <thead>
+ <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+ <th class="py-3 px-4">Date & Day</th>
+ <th class="py-3 px-4">Type & Times</th>
+ <th class="py-3 px-4 text-right">Hours</th>
+  <th class="py-3 px-4 text-right">Base Pay</th>
+ <th class="py-3 px-4 text-right">NDA (+25% / +33⅓%)</th>
+ <th class="py-3 px-4 text-right">Standby</th>
+ <th class="py-3 px-4 text-right">Gross Total</th>
+ <th class="py-3 px-4 text-right">Actions</th>
+ </tr>
+ </thead>
+ <tbody id="entries-table-body" class="divide-y divide-slate-100 text-sm">
+ <!-- Rendered dynamically -->
+ </tbody>
+ <tfoot class="bg-slate-50 border-t-2 border-slate-200 text-sm font-semibold text-slate-800">
+ <tr>
+ <td colspan="2" class="py-3 px-4 text-slate-600">Part-Time Gross Subtotal</td>
+ <td id="table-total-hours" class="py-3 px-4 text-right font-mono text-xs">0.00 hrs</td>
+ <td id="table-base-total" class="py-3 px-4 text-right text-emerald-700">£0.00</td>
+ <td id="table-nda-total" class="py-3 px-4 text-right text-sky-700">£0.00</td>
+ <td id="table-standby-total" class="py-3 px-4 text-right text-amber-700">£0.00</td>
+ <td id="table-pt-total" class="py-3 px-4 text-right text-indigo-700 font-bold">£0.00</td>
+ <td class="py-3 px-4"></td>
+ </tr>
+ <tr class="bg-slate-100/70 border-t border-slate-200">
+ <td colspan="4" class="py-2.5 px-4 text-slate-700">Full-Time Gross Wage</td>
+ <td id="table-ft-total" class="py-2.5 px-4 text-right font-bold text-slate-900">£0.00</td>
+ <td class="py-2.5 px-4"></td>
+ </tr>
+ <tr class="bg-white border-t border-slate-200 text-xs font-medium text-rose-700">
+ <td colspan="4" id="table-deductions-detail" class="py-2.5 px-4">Deductions: Income Tax -£0.00 · National Insurance -£0.00 · Alpha Pension -£0.00</td>
+ <td id="table-deductions-total" class="py-2.5 px-4 text-right font-semibold">-£0.00</td>
+ <td class="py-2.5 px-4"></td>
+ </tr>
+ <tr class="bg-slate-900 text-white">
+ <td colspan="4" class="py-3.5 px-4 font-bold">Estimated Net Take-Home Pay</td>
+ <td id="table-grand-total" class="py-3.5 px-4 text-right text-base font-bold text-emerald-400">£0.00</td>
+ <td class="py-3.5 px-4"></td>
+ </tr>
+ </tfoot>
+ </table>
+ </div>
+ </section>
+ </main>
+ <script>
+ /**
+ * ============================================================================
+ * MONTHLY PAY & WINTER SERVICE TRACKER
+ * Single-file application ready for GitHub Pages (index.html)
+  * ============================================================================
+ */
+ const STORAGE_KEY = 'winter_service_pay_tracker_v2';
+ // Default 25/26 Winter Service Rates
+ const DEFAULT_RATES_25_26 = {
+ hourlyWeekday: 18.48,
+ hourlySaturday: 23.15,
+ hourlySundayBank: 26.75,
+ standbyWeekday: 18.50,
+ standbyWeekend: 37.00,
+ standbyBank: 46.36
+ };
+ // Official Northern Ireland Bank Holidays (2025, 2026 & 2027)
+ const DEFAULT_NI_BANK_HOLIDAYS = [
+ // 2025
+ { date: '2025-01-01', name: "New Year's Day" },
+ { date: '2025-03-17', name: "St Patrick's Day" },
+ { date: '2025-04-18', name: 'Good Friday' },
+ { date: '2025-04-21', name: 'Easter Monday' },
+ { date: '2025-05-05', name: 'Early May Bank Holiday' },
+ { date: '2025-05-26', name: 'Spring Bank Holiday' },
+ { date: '2025-07-14', name: 'Battle of the Boyne (substitute day)' },
+ { date: '2025-08-25', name: 'Summer Bank Holiday' },
+ { date: '2025-12-25', name: 'Christmas Day' },
+ { date: '2025-12-26', name: 'Boxing Day' },
+ // 2026
+ { date: '2026-01-01', name: "New Year's Day" },
+ { date: '2026-03-17', name: "St Patrick's Day" },
+ { date: '2026-04-03', name: 'Good Friday' },
+ { date: '2026-04-06', name: 'Easter Monday' },
+ { date: '2026-05-04', name: 'Early May Bank Holiday' },
+ { date: '2026-05-25', name: 'Spring Bank Holiday' },
+ { date: '2026-07-13', name: 'Battle of the Boyne (substitute day)' },
+ { date: '2026-08-31', name: 'Summer Bank Holiday' },
+ { date: '2026-12-25', name: 'Christmas Day' },
+ { date: '2026-12-28', name: 'Boxing Day (substitute day)' },
+ // 2027
+ { date: '2027-01-01', name: "New Year's Day" },
+ { date: '2027-03-17', name: "St Patrick's Day" },
+ { date: '2027-03-26', name: 'Good Friday' },
+ { date: '2027-03-29', name: 'Easter Monday' },
+ { date: '2027-05-03', name: 'Early May Bank Holiday' },
+ { date: '2027-05-31', name: 'Spring Bank Holiday' },
+ { date: '2027-07-12', name: "Battle of the Boyne (Orangemen's Day)" },
+ { date: '2027-08-30', name: 'Summer Bank Holiday' },
+ { date: '2027-12-27', name: 'Christmas Day (substitute day)' },
+ { date: '2027-12-28', name: 'Boxing Day (substitute day)' }
+  ];
+ /**
+ * Merges default NI bank holidays with saved entries without
+ * overwriting any user-added custom privilege holidays.
+ */
+ function mergeBankHolidays(savedList) {
+ const merged = Array.isArray(savedList)
+ ? savedList.filter(h => h && typeof h.date === 'string' && typeof h.name === 'string')
+ : [];
+ const existingDates = new Set(merged.map(h => h.date));
+ DEFAULT_NI_BANK_HOLIDAYS.forEach(def => {
+ if (!existingDates.has(def.date)) {
+ merged.push({ ...def });
+ existingDates.add(def.date);
+ }
+ });
+ return merged.sort((a, b) => a.date.localeCompare(b.date));
+ }
+ // Application State
+ let appState = {
+ defaultFtWage: 2400.00,
+ monthlyFtOverrides: {},
+ cutoffDay: 10,
+ monthlyCutoffOverrides: {},
+ alphaEnabled: true,
+ niEnabled: true,
+ rates: { ...DEFAULT_RATES_25_26 },
+ bankHolidays: DEFAULT_NI_BANK_HOLIDAYS.map(h => ({ ...h })),
+ entries: []
+ };
+ let selectedMonth = getCurrentYearMonth();
+ // ============================================================================
+ // DATE & PAY-PERIOD UTILITIES
+ // ============================================================================
+ function getCurrentYearMonth() {
+ const now = new Date();
+ return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+ }
+ function toIsoDate(dateObj) {
+ const y = dateObj.getFullYear();
+ const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+ const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+ }
+ function getPrevYearMonth(ym) {
+ const [y, m] = ym.split('-').map(Number);
+ const d = new Date(y, m - 2, 1);
+ return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+ }
+ function getCutoffDateForMonth(ym) {
+ const override = appState.monthlyCutoffOverrides && appState.monthlyCutoffOverrides[ym];
+ if (override && /^\d{4}-\d{2}-\d{2}$/.test(override)) {
+ return override;
+ }
+ const [y, m] = ym.split('-').map(Number);
+ const daysInMonth = new Date(y, m, 0).getDate();
+ const clampedDay = Math.min(Math.max(1, Number(appState.cutoffDay) || 10), daysInMonth);
+ return `${y}-${String(m).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+ }
+ /**
+ * Returns { startDate, endDate } (inclusive YYYY-MM-DD) for the NICS pay period.
+ * Example: If cutoff is 10th and selected month is 2026-12:
+ *  prevCutoff = 2026-11-10 -> startDate = 2026-11-11, endDate = 2026-12-10
+ */
+ function getPayPeriodWindow(ym) {
+ const prevYm = getPrevYearMonth(ym);
+ const prevCutoffStr = getCutoffDateForMonth(prevYm);
+ const endDate = getCutoffDateForMonth(ym);
+ const [py, pm, pd] = prevCutoffStr.split('-').map(Number);
+ const startObj = new Date(py, pm - 1, pd + 1);
+ return {
+ startDate: toIsoDate(startObj),
+ endDate
+ };
+ }
+ function formatGBP(amount) {
+ const num = Number(amount) || 0;
+ return new Intl.NumberFormat('en-GB', {
+ style: 'currency',
+ currency: 'GBP',
+ minimumFractionDigits: 2,
+ maximumFractionDigits: 2
+ }).format(num);
+ }
+ function formatMonthHeading(ym) {
+ const [year, month] = ym.split('-').map(Number);
+ const date = new Date(year, month - 1, 1);
+ return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  }
+ function formatShortDate(dateStr) {
+ if (!dateStr) return '—';
+ const [y, m, d] = dateStr.split('-').map(Number);
+ const date = new Date(y, m - 1, d);
+ return date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+ }
+ function formatLongDate(dateStr) {
+ if (!dateStr) return '—';
+ const [y, m, d] = dateStr.split('-').map(Number);
+ const date = new Date(y, m - 1, d);
+ return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+ }
+ function isBankHoliday(dateStr) {
+ if (!dateStr) return false;
+ const list = Array.isArray(appState.bankHolidays) ? appState.bankHolidays : DEFAULT_NI_BANK_HOLIDAYS;
+ return list.some(h => h.date === dateStr);
+ }
+ function getBankHolidayName(dateStr) {
+ if (!dateStr) return '';
+ const list = Array.isArray(appState.bankHolidays) ? appState.bankHolidays : DEFAULT_NI_BANK_HOLIDAYS;
+ const match = list.find(h => h.date === dateStr);
+ return match ? match.name : '';
+ }
+ function getAutoDayCategory(dateStr) {
+ if (!dateStr) return 'weekday';
+ if (isBankHoliday(dateStr)) return 'bank_holiday';
+ const [y, m, d] = dateStr.split('-').map(Number);
+ const dayOfWeek = new Date(y, m - 1, d).getDay();
+ if (dayOfWeek === 0) return 'sunday';
+ if (dayOfWeek === 6) return 'saturday';
+ return 'weekday';
+ }
+ function resolveDayCategory(dateStr, overrideVal) {
+ if (overrideVal && overrideVal !== 'auto') {
+ return overrideVal;
+ }
+ return getAutoDayCategory(dateStr);
+ }
+ function getDayCategoryLabel(cat) {
+ if (cat === 'bank_holiday') return 'Bank Holiday';
+ if (cat === 'sunday') return 'Sunday';
+ if (cat === 'saturday') return 'Saturday';
+  return 'Weekday';
+ }
+ function escapeHtml(str) {
+ return String(str || '')
+ .replace(/&/g, '&amp;')
+ .replace(/</g, '&lt;')
+ .replace(/>/g, '&gt;')
+ .replace(/"/g, '&quot;');
+ }
+ // ============================================================================
+ // SHIFT DURATION & NIGHT DUTY ALLOWANCE (NDA)
+ // ============================================================================
+ function calculateDurationHours(startTime, endTime) {
+ if (!startTime || !endTime) return 0;
+ const [startH, startM] = startTime.split(':').map(Number);
+ const [endH, endM] = endTime.split(':').map(Number);
+ const startTotalMins = startH * 60 + startM;
+ let endTotalMins = endH * 60 + endM;
+ if (endTotalMins < startTotalMins) {
+ endTotalMins += 24 * 60;
+ }
+ return Math.round(((endTotalMins - startTotalMins) / 60) * 100) / 100;
+ }
+ function calculateNightDutyAllowance(startTime, endTime, hourlyRate, applyNda = true) {
+ if (!applyNda || !startTime || !endTime || hourlyRate <= 0) {
+ return {
+ nda25Hours: 0,
+ nda33Hours: 0,
+ totalNightHours: 0,
+ nda25Pay: 0,
+ nda33Pay: 0,
+ totalNdaPay: 0
+ };
+ }
+ const [startH, startM] = startTime.split(':').map(Number);
+ const [endH, endM] = endTime.split(':').map(Number);
+ const startMins = startH * 60 + startM;
+ let endMins = endH * 60 + endM;
+ if (endMins < startMins) {
+  endMins += 24 * 60;
+ }
+ let mins25 = 0;
+ let mins33 = 0;
+ for (let m = startMins; m < endMins; m++) {
+ const modMin = m % (24 * 60);
+ if (modMin >= 20 * 60 && modMin < 23 * 60) {
+ mins25 += 1;
+ } else if (modMin >= 23 * 60 || modMin < 6 * 60) {
+ mins33 += 1;
+ }
+ }
+ const nda25Hours = Math.round((mins25 / 60) * 100) / 100;
+ const nda33Hours = Math.round((mins33 / 60) * 100) / 100;
+ const totalNightHours = Math.round((nda25Hours + nda33Hours) * 100) / 100;
+ const rawNda25Pay = (mins25 / 60) * hourlyRate * 0.25;
+ const rawNda33Pay = (mins33 / 60) * hourlyRate * (1 / 3);
+ const nda25Pay = Math.round(rawNda25Pay * 100) / 100;
+ const nda33Pay = Math.round(rawNda33Pay * 100) / 100;
+ const totalNdaPay = Math.round((rawNda25Pay + rawNda33Pay) * 100) / 100;
+ return {
+ nda25Hours,
+ nda33Hours,
+ totalNightHours,
+ nda25Pay,
+ nda33Pay,
+ totalNdaPay
+ };
+ }
+ // ============================================================================
+ // TOAST & CONFIRM MODAL (NO alert / confirm)
+ // ============================================================================
+ function showToast(message, type = 'success') {
+ const container = document.getElementById('toast-container');
+ const toast = document.createElement('div');
+ const bgClass = type === 'error'
+ ? 'bg-rose-600 text-white'
+ : type === 'info'
+ ? 'bg-slate-800 text-white'
+ : 'bg-emerald-600 text-white';
+ 
+ toast.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+ toast.textContent = message;
+ container.appendChild(toast);
+ requestAnimationFrame(() => {
+ toast.classList.remove('translate-y-2', 'opacity-0');
+ });
+ setTimeout(() => {
+ toast.classList.add('opacity-0', 'translate-y-2');
+ setTimeout(() => toast.remove(), 300);
+ }, 3000);
+ }
+ function showConfirm(title, message) {
+ return new Promise((resolve) => {
+ const modal = document.getElementById('confirm-modal');
+ document.getElementById('confirm-title').textContent = title;
+ document.getElementById('confirm-message').textContent = message;
+ modal.classList.remove('hidden');
+ modal.classList.add('flex');
+ const okBtn = document.getElementById('confirm-ok-btn');
+ const cancelBtn = document.getElementById('confirm-cancel-btn');
+ const cleanup = (result) => {
+ modal.classList.add('hidden');
+ modal.classList.remove('flex');
+ okBtn.removeEventListener('click', onOk);
+ cancelBtn.removeEventListener('click', onCancel);
+ resolve(result);
+ };
+ const onOk = () => cleanup(true);
+ const onCancel = () => cleanup(false);
+ okBtn.addEventListener('click', onOk);
+ cancelBtn.addEventListener('click', onCancel);
+ });
+ }
+ // ============================================================================
+ // STORAGE & CALCULATION ENGINE
+ // ============================================================================
+  function saveState() {
+ try {
+ localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+ } catch (err) {
+ console.error('Failed to save to localStorage:', err);
+ showToast('Warning: Could not save to browser storage.', 'error');
+ }
+ }
+ function loadState() {
+ try {
+ const raw = localStorage.getItem(STORAGE_KEY);
+ if (raw) {
+ const parsed = JSON.parse(raw);
+ appState = {
+ ...appState,
+ ...parsed,
+ rates: { ...DEFAULT_RATES_25_26, ...(parsed.rates || {}) },
+ monthlyFtOverrides: parsed.monthlyFtOverrides || {},
+ monthlyCutoffOverrides: parsed.monthlyCutoffOverrides || {},
+ cutoffDay: Math.min(28, Math.max(1, Number(parsed.cutoffDay) || 10)),
+ bankHolidays: mergeBankHolidays(parsed.bankHolidays),
+ entries: Array.isArray(parsed.entries) ? parsed.entries : []
+ };
+ } else {
+ appState.bankHolidays = mergeBankHolidays([]);
+ }
+ } catch (err) {
+ console.error('Failed to parse saved data:', err);
+ appState.bankHolidays = mergeBankHolidays([]);
+ }
+ }
+ function getFtWageForMonth(ym) {
+ if (Object.prototype.hasOwnProperty.call(appState.monthlyFtOverrides, ym)) {
+ return Number(appState.monthlyFtOverrides[ym]) || 0;
+ }
+ return Number(appState.defaultFtWage) || 0;
+ }
+ function getEntriesForPayPeriod(ym) {
+ const { startDate, endDate } = getPayPeriodWindow(ym);
+ return appState.entries
+ .filter(item => item.date && item.date >= startDate && item.date <= endDate)
+ .sort((a, b) => a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || ''));
+ }
+ function calculateEntryPay(entry) {
+ const r = appState.rates;
+ const dayCat = resolveDayCategory(entry.date, entry.dayOverride);
+ const dayLabel = getDayCategoryLabel(dayCat);
+ 
+ let hourlyRate = Number(r.hourlyWeekday) || 0;
+ if (dayCat === 'saturday') hourlyRate = Number(r.hourlySaturday) || 0;
+ if (dayCat === 'sunday' || dayCat === 'bank_holiday') hourlyRate = Number(r.hourlySundayBank) || 0;
+ let standbyRate = Number(r.standbyWeekday) || 0;
+ if (dayCat === 'saturday' || dayCat === 'sunday') standbyRate = Number(r.standbyWeekend) || 0;
+ if (dayCat === 'bank_holiday') standbyRate = Number(r.standbyBank) || 0;
+ const hasWork = entry.type === 'shift' || entry.type === 'callout' || entry.type === 'shift_standby';
+ const hasStandby = entry.type === 'standby' || entry.type === 'shift_standby';
+ const hours = hasWork ? calculateDurationHours(entry.startTime, entry.endTime) : 0;
+ const basePay = hasWork ? Math.round((hours * hourlyRate) * 100) / 100 : 0;
+ const nda = hasWork
+ ? calculateNightDutyAllowance(entry.startTime, entry.endTime, hourlyRate, entry.applyNda !== false)
+ : { nda25Hours: 0, nda33Hours: 0, totalNightHours: 0, nda25Pay: 0, nda33Pay: 0, totalNdaPay: 0 };
+ const standbyPay = hasStandby ? Math.round(standbyRate * 100) / 100 : 0;
+ const totalPay = Math.round((basePay + nda.totalNdaPay + standbyPay) * 100) / 100;
+ return {
+ dayCat,
+ dayLabel,
+ hourlyRate,
+ hours,
+ basePay,
+ nda,
+ standbyPay,
+ pay: totalPay
+ };
+ }
+ function getAlphaPensionRate(combinedMonthlyGross) {
+ const annualized = (Number(combinedMonthlyGross) || 0) * 12;
+ if (annualized <= 28399) return 0.046;
+ if (annualized <= 55999) return 0.0545;
+ if (annualized <= 78299) return 0.0735;
+ if (annualized <= 127699) return 0.08;
+ return 0.0835;
+ }
+ function calculateMonthlyDeductions(combinedMonthlyGross) {
+ const gross = Math.max(0, Number(combinedMonthlyGross) || 0);
+ // 1. Alpha Civil Service Pension
+ let alphaRate = 0;
+ let alphaPension = 0;
+ if (appState.alphaEnabled && gross > 0) {
+  alphaRate = getAlphaPensionRate(gross);
+ alphaPension = Math.round(gross * alphaRate * 100) / 100;
+ }
+ // 2. Income Tax (Net Pay Arrangement: after Alpha pension)
+ const taxableGross = Math.max(0, gross - alphaPension);
+ const paLimit = 1047.50;
+ const basicLimit = 4189.17;
+ const higherLimit = 10428.33;
+ const basicTaxable = Math.max(0, Math.min(taxableGross, basicLimit) - paLimit);
+ const higherTaxable = Math.max(0, Math.min(taxableGross, higherLimit) - basicLimit);
+ const additionalTaxable = Math.max(0, taxableGross - higherLimit);
+ const incomeTax = Math.round(
+ ((basicTaxable * 0.20) + (higherTaxable * 0.40) + (additionalTaxable * 0.45)) * 100
+ ) / 100;
+ // 3. Employee National Insurance (Category A on Combined Gross)
+ let nationalInsurance = 0;
+ if (appState.niEnabled && gross > 0) {
+ const niPrimary = 1048.00;
+ const niUpper = 4189.00;
+ const niMainBand = Math.max(0, Math.min(gross, niUpper) - niPrimary);
+ const niUpperBand = Math.max(0, gross - niUpper);
+ nationalInsurance = Math.round(((niMainBand * 0.08) + (niUpperBand * 0.02)) * 100) / 100;
+ }
+ const totalDeductions = Math.round((alphaPension + incomeTax + nationalInsurance) * 100) / 100;
+ const netPay = Math.round((gross - totalDeductions) * 100) / 100;
+ return {
+ gross,
+ alphaRate,
+ alphaPension,
+ taxableGross,
+ incomeTax,
+ nationalInsurance,
+ totalDeductions,
+ netPay
+ };
+ }
+ // ============================================================================
+ // UI RENDERING & INTERACTION
+ // ============================================================================
+  function renderBankHolidaysList() {
+ const container = document.getElementById('bank-holidays-list');
+ if (!container) return;
+ container.innerHTML = '';
+ const list = [...appState.bankHolidays].sort((a, b) => a.date.localeCompare(b.date));
+ list.forEach(bh => {
+ const pill = document.createElement('span');
+ pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] text-slate-700 shadow-sm';
+ pill.innerHTML = `
+ <span class="font-semibold text-rose-700">${escapeHtml(formatLongDate(bh.date))}</span>
+ <span class="text-slate-500">${escapeHtml(bh.name)}</span>
+ <button type="button" data-delete-bh="${escapeHtml(bh.date)}" title="Remove holiday"
+ class="ml-0.5 text-slate-400 hover:text-rose-600 font-bold leading-none cursor-pointer">×</button>
+ `;
+ container.appendChild(pill);
+ });
+ }
+ function populateSettingsInputs() {
+ const ftWage = getFtWageForMonth(selectedMonth);
+ document.getElementById('setting-ft-wage').value = ftWage.toFixed(2);
+ document.getElementById('quick-ft-wage').value = ftWage.toFixed(2);
+ document.getElementById('rate-hourly-weekday').value = appState.rates.hourlyWeekday;
+ document.getElementById('rate-hourly-saturday').value = appState.rates.hourlySaturday;
+ document.getElementById('rate-hourly-sunday').value = appState.rates.hourlySundayBank;
+ document.getElementById('rate-standby-weekday').value = appState.rates.standbyWeekday;
+ document.getElementById('rate-standby-weekend').value = appState.rates.standbyWeekend;
+ document.getElementById('rate-standby-bank').value = appState.rates.standbyBank;
+ document.getElementById('setting-cutoff-day').value = appState.cutoffDay;
+ document.getElementById('cutoff-override-month-label').textContent = formatMonthHeading(selectedMonth);
+ document.getElementById('setting-month-cutoff-override').value = appState.monthlyCutoffOverrides[selectedMonth] || '';
+ document.getElementById('setting-alpha-enabled').checked = Boolean(appState.alphaEnabled);
+ document.getElementById('setting-ni-enabled').checked = Boolean(appState.niEnabled);
+ renderBankHolidaysList();
+ }
+ function updateFormLivePreview() {
+ const dateVal = document.getElementById('entry-date').value;
+ const dayOverrideVal = document.getElementById('entry-day-override').value;
+ const typeVal = document.getElementById('entry-type').value;
+ const startVal = document.getElementById('entry-start').value;
+  const endVal = document.getElementById('entry-end').value;
+ const ndaCheckbox = document.getElementById('entry-apply-nda');
+ const ndaLabel = document.getElementById('nda-checkbox-label');
+ const startWrap = document.getElementById('start-time-wrapper');
+ const endWrap = document.getElementById('end-time-wrapper');
+ if (typeVal === 'standby') {
+ startWrap.classList.add('opacity-50');
+ endWrap.classList.add('opacity-50');
+ ndaCheckbox.disabled = true;
+ ndaLabel.classList.add('opacity-50', 'cursor-not-allowed');
+ } else {
+ startWrap.classList.remove('opacity-50');
+ endWrap.classList.remove('opacity-50');
+ ndaCheckbox.disabled = false;
+ ndaLabel.classList.remove('opacity-50', 'cursor-not-allowed');
+ }
+ const calc = calculateEntryPay({
+ date: dateVal,
+ dayOverride: dayOverrideVal,
+ type: typeVal,
+ startTime: startVal,
+ endTime: endVal,
+ applyNda: ndaCheckbox.checked
+ });
+ const badge = document.getElementById('preview-day-badge');
+ badge.textContent = calc.dayLabel;
+ badge.className = calc.dayCat === 'bank_holiday'
+ ? 'font-semibold text-rose-600'
+ : 'font-semibold text-indigo-600';
+ // Sync one-click Bank Holiday toggle button state
+ const bhBtn = document.getElementById('toggle-bank-holiday-btn');
+ const bhIcon = document.getElementById('toggle-bh-icon');
+ const bhText = document.getElementById('toggle-bh-text');
+ if (bhBtn && bhIcon && bhText) {
+ const isBhActive = calc.dayCat === 'bank_holiday';
+ if (isBhActive) {
+ bhBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-rose-500 bg-rose-600 text-white shadow-sm hover:bg-rose-700 transition cursor-pointer select-none';
+ bhIcon.textContent = '✓';
+ const bhRateHourly = formatGBP(Number(appState.rates.hourlySundayBank) || 0);
+ const bhRateStandby = formatGBP(Number(appState.rates.standbyBank) || 0);
+ bhText.textContent = `Bank Holiday Applied (${bhRateHourly}/hr • ${bhRateStandby} Standby)`;
+ } else {
+  bhBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 transition cursor-pointer select-none';
+ bhIcon.textContent = '★';
+ bhText.textContent = 'Bank Holiday';
+ }
+ }
+ document.getElementById('preview-hours').textContent = typeVal === 'standby'
+ ? 'Standby Day'
+ : `${calc.hours.toFixed(2)} hrs`;
+ document.getElementById('preview-base').textContent = `Base: ${formatGBP(calc.basePay)}`;
+ if (calc.nda.totalNdaPay > 0) {
+ const split = [];
+ if (calc.nda.nda25Hours > 0) split.push(`${calc.nda.nda25Hours.toFixed(2)}h @25%`);
+ if (calc.nda.nda33Hours > 0) split.push(`${calc.nda.nda33Hours.toFixed(2)}h @33⅓%`);
+ document.getElementById('preview-nda').textContent = `NDA: +${formatGBP(calc.nda.totalNdaPay)} (${split.join(', ')})`;
+ } else {
+ document.getElementById('preview-nda').textContent = 'NDA: £0.00';
+ }
+ document.getElementById('preview-standby').textContent = `Standby: ${formatGBP(calc.standbyPay)}`;
+ document.getElementById('preview-pay').textContent = `Total: ${formatGBP(calc.pay)}`;
+ }
+ function getEntryTypeBadge(type) {
+ if (type === 'callout') {
+ return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-purple-100 text-purple-800">Call-Out</span>';
+ }
+ if (type === 'standby') {
+ return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-100 text-amber-800">Standby</span>';
+ }
+ if (type === 'shift_standby') {
+ return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-100 text-indigo-800">Shift + Standby</span>';
+ }
+ return '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800">Shift</span>';
+ }
+ function renderDashboard() {
+ const { startDate, endDate } = getPayPeriodWindow(selectedMonth);
+ document.getElementById('month-selector').value = selectedMonth;
+ document.getElementById('display-month-label').textContent = formatMonthHeading(selectedMonth);
+ document.getElementById('pay-period-banner').textContent =
+  `Pay period: ${formatLongDate(startDate)} – ${formatLongDate(endDate)}`;
+ const ftWage = getFtWageForMonth(selectedMonth);
+ document.getElementById('quick-ft-wage').value = ftWage.toFixed(2);
+ document.getElementById('setting-ft-wage').value = ftWage.toFixed(2);
+ document.getElementById('cutoff-override-month-label').textContent = formatMonthHeading(selectedMonth);
+ document.getElementById('setting-month-cutoff-override').value = appState.monthlyCutoffOverrides[selectedMonth] || '';
+ // Default entry date inside selected pay period if not editing
+ const editingId = document.getElementById('editing-entry-id').value;
+ const entryDateInput = document.getElementById('entry-date');
+ if (!editingId && (!entryDateInput.value || entryDateInput.value < startDate || entryDateInput.value > endDate)) {
+ const todayStr = toIsoDate(new Date());
+ entryDateInput.value = (todayStr >= startDate && todayStr <= endDate) ? todayStr : `${selectedMonth}-01`;
+ }
+ const monthEntries = getEntriesForPayPeriod(selectedMonth);
+ let totalHours = 0;
+ let totalBasePay = 0;
+ let totalNdaPay = 0;
+ let totalStandbyPay = 0;
+ const tbody = document.getElementById('entries-table-body');
+ tbody.innerHTML = '';
+ if (monthEntries.length === 0) {
+ tbody.innerHTML = `
+ <tr>
+ <td colspan="8" class="py-10 px-4 text-center text-sm text-slate-400">
+ No shifts, standby days, or call-outs logged for ${formatMonthHeading(selectedMonth)} (${formatLongDate(startDate)} – ${formatLongDate(endDate)}) yet.
+ </td>
+ </tr>
+ `;
+ } else {
+ monthEntries.forEach(entry => {
+ const res = calculateEntryPay(entry);
+ totalHours += res.hours;
+ totalBasePay += res.basePay;
+ totalNdaPay += res.nda.totalNdaPay;
+ totalStandbyPay += res.standbyPay;
+ const hasWork = entry.type !== 'standby';
+ const timeText = hasWork ? `${entry.startTime || '—'} – ${entry.endTime || '—'}` : 'On-Call Day';
+ const bankHolidayName = res.dayCat === 'bank_holiday' ? getBankHolidayName(entry.date) : '';
+  let dayTag = '';
+ if (res.dayCat === 'bank_holiday') {
+ dayTag = `<span class="ml-1.5 px-2 py-0.5 text-[10px] font-semibold rounded-full bg-rose-100 text-rose-700 border border-rose-200" title="${escapeHtml(bankHolidayName || 'Bank / Public / Privilege Holiday')}">• Bank Holiday</span>`;
+ } else if (entry.dayOverride && entry.dayOverride !== 'auto') {
+ dayTag = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-600">${escapeHtml(res.dayLabel)}</span>`;
+ }
+ const noteLine = entry.notes
+ ? `<div class="text-[11px] text-slate-400 mt-0.5 truncate max-w-[200px]" title="${escapeHtml(entry.notes)}">${escapeHtml(entry.notes)}</div>`
+ : '';
+ let ndaCell = '<span class="text-slate-400">—</span>';
+ if (hasWork) {
+ if (res.nda.totalNdaPay > 0) {
+ const parts = [];
+ if (res.nda.nda25Hours > 0) parts.push(`${res.nda.nda25Hours.toFixed(1)}h @25%`);
+ if (res.nda.nda33Hours > 0) parts.push(`${res.nda.nda33Hours.toFixed(1)}h @33⅓%`);
+ ndaCell = `<div class="font-medium text-sky-700">+${formatGBP(res.nda.totalNdaPay)}</div><div class="text-[10px] text-slate-400">${parts.join(' · ')}</div>`;
+ } else {
+ ndaCell = '<span class="text-xs text-slate-400">£0.00</span>';
+ }
+ }
+ const tr = document.createElement('tr');
+ tr.className = 'hover:bg-slate-50/90 transition';
+ tr.innerHTML = `
+ <td class="py-3 px-4 whitespace-nowrap font-medium text-slate-900">
+ ${formatShortDate(entry.date)}${dayTag}
+ </td>
+ <td class="py-3 px-4">
+ <div class="flex items-center gap-2">
+ ${getEntryTypeBadge(entry.type)}
+ <span class="font-mono text-xs text-slate-600">${timeText}</span>
+ </div>
+ ${noteLine}
+ </td>
+ <td class="py-3 px-4 whitespace-nowrap text-right font-mono text-xs text-slate-700">
+ ${hasWork ? res.hours.toFixed(2) : '—'}
+ </td>
+ <td class="py-3 px-4 whitespace-nowrap text-right text-xs">
+ ${hasWork
+ ? `<div class="font-medium text-slate-700">${formatGBP(res.basePay)}</div><div class="text-[10px] text-slate-400">${formatGBP(res.hourlyRate)}/hr</div>`
+ : '<span class="text-slate-400">—</span>'}
+ </td>
+ <td class="py-3 px-4 whitespace-nowrap text-right text-xs">
+ ${ndaCell}
+  </td>
+ <td class="py-3 px-4 whitespace-nowrap text-right text-xs">
+ ${res.standbyPay > 0 ? `<span class="font-medium text-amber-700">${formatGBP(res.standbyPay)}</span>` : '<span class="text-slate-400">—</span>'}
+ </td>
+ <td class="py-3 px-4 whitespace-nowrap text-right font-semibold text-slate-900">
+ ${formatGBP(res.pay)}
+ </td>
+ <td class="py-3 px-4 whitespace-nowrap text-right">
+ <div class="inline-flex items-center gap-1">
+ <button type="button" data-edit-id="${escapeHtml(entry.id)}" title="Edit Entry" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition">
+ <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+ <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+ </svg>
+ </button>
+ <button type="button" data-delete-id="${escapeHtml(entry.id)}" title="Delete Entry" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+ <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+ <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+ </svg>
+ </button>
+ </div>
+ </td>
+ `;
+ tbody.appendChild(tr);
+ });
+ }
+ totalBasePay = Math.round(totalBasePay * 100) / 100;
+ totalNdaPay = Math.round(totalNdaPay * 100) / 100;
+ totalStandbyPay = Math.round(totalStandbyPay * 100) / 100;
+ const ptTotal = Math.round((totalBasePay + totalNdaPay + totalStandbyPay) * 100) / 100;
+ const combinedGross = Math.round((ftWage + ptTotal) * 100) / 100;
+ const ftOnlyDeductions = calculateMonthlyDeductions(ftWage);
+ const combinedDeductions = calculateMonthlyDeductions(combinedGross);
+ const marginalNetPtGain = Math.round((combinedDeductions.netPay - ftOnlyDeductions.netPay) * 100) / 100;
+ // Update Summary Cards
+ document.getElementById('summary-ft-wage').textContent = formatGBP(ftWage);
+  document.getElementById('summary-combined-gross-note').textContent = `Combined Gross: ${formatGBP(combinedGross)}`;
+ document.getElementById('summary-shift-hours').textContent = `${totalHours.toFixed(2)} hrs`;
+ document.getElementById('summary-pt-subtotal').textContent = formatGBP(ptTotal);
+ document.getElementById('summary-pt-components').textContent =
+ `Base ${formatGBP(totalBasePay)} · NDA ${formatGBP(totalNdaPay)} · Standby ${formatGBP(totalStandbyPay)}`;
+ document.getElementById('summary-alpha-tier-badge').textContent = appState.alphaEnabled
+ ? `Alpha ${(combinedDeductions.alphaRate * 100).toFixed(2)}%`
+ : 'Alpha Off';
+ document.getElementById('summary-total-deductions').textContent = `-${formatGBP(combinedDeductions.totalDeductions)}`;
+ document.getElementById('summary-deductions-breakdown').textContent =
+ `Tax ${formatGBP(combinedDeductions.incomeTax)} · NI ${formatGBP(combinedDeductions.nationalInsurance)} · Alpha ${formatGBP(combinedDeductions.alphaPension)}`;
+ document.getElementById('summary-net-total').textContent = formatGBP(combinedDeductions.netPay);
+ document.getElementById('summary-pt-net-boost').textContent = `+${formatGBP(marginalNetPtGain)} net PT`;
+ document.getElementById('summary-net-subtext').textContent =
+ `FT Net ${formatGBP(ftOnlyDeductions.netPay)} + PT Net ${formatGBP(marginalNetPtGain)}`;
+ // Update Table Footer
+ document.getElementById('table-total-hours').textContent = `${totalHours.toFixed(2)} hrs`;
+ document.getElementById('table-base-total').textContent = formatGBP(totalBasePay);
+ document.getElementById('table-nda-total').textContent = formatGBP(totalNdaPay);
+ document.getElementById('table-standby-total').textContent = formatGBP(totalStandbyPay);
+ document.getElementById('table-pt-total').textContent = formatGBP(ptTotal);
+ document.getElementById('table-ft-total').textContent = formatGBP(ftWage);
+ document.getElementById('table-deductions-detail').textContent =
+ `Combined Gross ${formatGBP(combinedGross)} — Tax -${formatGBP(combinedDeductions.incomeTax)} · NI -${formatGBP(combinedDeductions.nationalInsurance)} · Alpha Pension -${formatGBP(combinedDeductions.alphaPension)}`;
+ document.getElementById('table-deductions-total').textContent = `-${formatGBP(combinedDeductions.totalDeductions)}`;
+ document.getElementById('table-grand-total').textContent = formatGBP(combinedDeductions.netPay);
+ updateFormLivePreview();
+ }
+ function changeMonth(delta) {
+ const [year, month] = selectedMonth.split('-').map(Number);
+ const date = new Date(year, month - 1 + delta, 1);
+ selectedMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  renderDashboard();
+ }
+function applyFullTimeWageUpdate(newWageVal) {
+ const val = Math.max(0, Number(newWageVal) || 0);
+ const oldDefault = Number(appState.defaultFtWage) || 0;
+ 
+ // Save the old wage on any past months that have entries so they don't change
+ appState.entries.forEach(entry => {
+ if (entry.date) {
+ const ym = entry.date.slice(0, 7);
+ if (ym < selectedMonth && !Object.prototype.hasOwnProperty.call(appState.monthlyFtOverrides, ym)) {
+ appState.monthlyFtOverrides[ym] = oldDefault;
+ }
+ }
+ });
+ 
+ // Apply the new wage to the selected month and all future months
+ appState.defaultFtWage = val;
+ Object.keys(appState.monthlyFtOverrides).forEach(ym => {
+ if (ym >= selectedMonth) {
+ delete appState.monthlyFtOverrides[ym];
+ }
+ });
+ 
+ saveState();
+ renderDashboard();
+ showToast(`Full-time wage updated to ${formatGBP(val)} for ${formatMonthHeading(selectedMonth)} & future`);
+ }
+ function resetEntryForm() {
+ document.getElementById('editing-entry-id').value = '';
+ document.getElementById('form-heading').textContent = 'Log Part-Time Shift, Standby or Call-Out';
+ document.getElementById('submit-btn-text').textContent = 'Add Shift / Entry';
+ document.getElementById('cancel-edit-btn').classList.add('hidden');
+ document.getElementById('entry-day-override').value = 'auto';
+ document.getElementById('entry-notes').value = '';
+ document.getElementById('entry-apply-nda').checked = true;
+ updateFormLivePreview();
+ }
+ // ============================================================================
+ // EVENT LISTENERS
+ // ============================================================================
+  function initEventListeners() {
+ // Month Navigation
+ document.getElementById('prev-month-btn').addEventListener('click', () => changeMonth(-1));
+ document.getElementById('next-month-btn').addEventListener('click', () => changeMonth(1));
+ document.getElementById('today-btn').addEventListener('click', () => {
+ selectedMonth = getCurrentYearMonth();
+ renderDashboard();
+ });
+ document.getElementById('month-selector').addEventListener('change', (e) => {
+ if (e.target.value) {
+ selectedMonth = e.target.value;
+ renderDashboard();
+ }
+ });
+ // Settings Drawer Toggle
+ const settingsPanel = document.getElementById('settings-panel');
+ document.getElementById('toggle-settings-btn').addEventListener('click', () => {
+ populateSettingsInputs();
+ settingsPanel.classList.toggle('hidden');
+ });
+ document.getElementById('close-settings-btn').addEventListener('click', () => {
+ settingsPanel.classList.add('hidden');
+ });
+ // Full-Time Wage Controls
+ document.getElementById('quick-ft-wage').addEventListener('change', (e) => {
+ applyFullTimeWageUpdate(e.target.value, 'from-selected');
+ });
+ document.getElementById('apply-ft-from-selected-btn').addEventListener('click', () => {
+ applyFullTimeWageUpdate(document.getElementById('setting-ft-wage').value, 'from-selected');
+ });
+ // Winter Service Rate Inputs
+ const rateBindings = [
+ ['rate-hourly-weekday', 'hourlyWeekday'],
+ ['rate-hourly-saturday', 'hourlySaturday'],
+ ['rate-hourly-sunday', 'hourlySundayBank'],
+ ['rate-standby-weekday', 'standbyWeekday'],
+ ['rate-standby-weekend', 'standbyWeekend'],
+ ['rate-standby-bank', 'standbyBank']
+ ];
+ rateBindings.forEach(([id, key]) => {
+ document.getElementById(id).addEventListener('change', (e) => {
+ appState.rates[key] = Math.max(0, Number(e.target.value) || 0);
+ saveState();
+ renderDashboard();
+ showToast('Rate updated');
+ });
+ });
+  // NICS Cut-Off Controls
+ document.getElementById('setting-cutoff-day').addEventListener('change', (e) => {
+ appState.cutoffDay = Math.min(28, Math.max(1, Number(e.target.value) || 10));
+ e.target.value = appState.cutoffDay;
+ saveState();
+ renderDashboard();
+ showToast(`Default cut-off set to day ${appState.cutoffDay}`);
+ });
+ document.getElementById('setting-month-cutoff-override').addEventListener('change', (e) => {
+ if (e.target.value) {
+ appState.monthlyCutoffOverrides[selectedMonth] = e.target.value;
+ showToast(`Cut-off override saved for ${formatMonthHeading(selectedMonth)}`);
+ } else {
+ delete appState.monthlyCutoffOverrides[selectedMonth];
+ }
+ saveState();
+ renderDashboard();
+ });
+ document.getElementById('clear-month-cutoff-override-btn').addEventListener('click', () => {
+ delete appState.monthlyCutoffOverrides[selectedMonth];
+ document.getElementById('setting-month-cutoff-override').value = '';
+ saveState();
+ renderDashboard();
+ showToast('Cut-off override cleared', 'info');
+ });
+ // Deductions Toggles
+ document.getElementById('setting-alpha-enabled').addEventListener('change', (e) => {
+ appState.alphaEnabled = e.target.checked;
+ saveState();
+ renderDashboard();
+ });
+ document.getElementById('setting-ni-enabled').addEventListener('change', (e) => {
+ appState.niEnabled = e.target.checked;
+ saveState();
+ renderDashboard();
+ });
+ // Bank Holidays Manager
+ document.getElementById('add-bh-btn').addEventListener('click', () => {
+ const dateVal = document.getElementById('new-bh-date').value;
+ const nameVal = document.getElementById('new-bh-name').value.trim() || 'Privilege Holiday';
+ if (!dateVal) {
+ showToast('Please pick a date for the holiday.', 'error');
+ return;
+ }
+ const existingIdx = appState.bankHolidays.findIndex(h => h.date === dateVal);
+ if (existingIdx !== -1) {
+ appState.bankHolidays[existingIdx].name = nameVal;
+ } else {
+  appState.bankHolidays.push({ date: dateVal, name: nameVal });
+ appState.bankHolidays.sort((a, b) => a.date.localeCompare(b.date));
+ }
+ document.getElementById('new-bh-date').value = '';
+ document.getElementById('new-bh-name').value = '';
+ saveState();
+ renderBankHolidaysList();
+ renderDashboard();
+ showToast(`Saved holiday: ${nameVal}`);
+ });
+ document.getElementById('bank-holidays-list').addEventListener('click', (e) => {
+ const btn = e.target.closest('[data-delete-bh]');
+ if (!btn) return;
+ const dateToRemove = btn.dataset.deleteBh;
+ appState.bankHolidays = appState.bankHolidays.filter(h => h.date !== dateToRemove);
+ saveState();
+ renderBankHolidaysList();
+ renderDashboard();
+ showToast('Holiday removed', 'info');
+ });
+ // Quick-Add Normal Standby Week (£166.50)
+ document.getElementById('quick-fill-weekly-standby-btn').addEventListener('click', () => {
+ const baseDateStr = document.getElementById('entry-date').value || `${selectedMonth}-01`;
+ const [y, m, d] = baseDateStr.split('-').map(Number);
+ const startDate = new Date(y, m - 1, d);
+ for (let i = 0; i < 7; i++) {
+ const cur = new Date(startDate);
+ cur.setDate(startDate.getDate() + i);
+ const iso = toIsoDate(cur);
+ appState.entries.push({
+ id: 'entry_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5),
+ date: iso,
+ dayOverride: 'auto',
+ type: 'standby',
+ startTime: '',
+ endTime: '',
+ applyNda: false,
+ notes: 'Normal standby week'
+ });
+ }
+ saveState();
+ renderDashboard();
+ showToast('Added 7-day normal standby week');
+ });
+ // Live Preview Listeners
+ ['entry-date', 'entry-day-override', 'entry-type', 'entry-start', 'entry-end', 'entry-apply-nda'].forEach(id => {
+  document.getElementById(id).addEventListener('input', updateFormLivePreview);
+ document.getElementById(id).addEventListener('change', updateFormLivePreview);
+ });
+ // One-Click Bank Holiday Toggle Button
+ document.getElementById('toggle-bank-holiday-btn').addEventListener('click', () => {
+ const dayOverrideEl = document.getElementById('entry-day-override');
+ const dateVal = document.getElementById('entry-date').value;
+ const currentCat = resolveDayCategory(dateVal, dayOverrideEl.value);
+ if (dayOverrideEl.value === 'bank_holiday') {
+ dayOverrideEl.value = 'auto';
+ } else if (currentCat === 'bank_holiday' && dayOverrideEl.value === 'auto') {
+ // Date is an auto-detected NI bank holiday; allow manual override back to normal day rate
+ const [y, m, d] = (dateVal || '2026-01-01').split('-').map(Number);
+ const dow = new Date(y, m - 1, d).getDay();
+ dayOverrideEl.value = dow === 0 ? 'sunday' : dow === 6 ? 'saturday' : 'weekday';
+ } else {
+ dayOverrideEl.value = 'bank_holiday';
+ }
+ updateFormLivePreview();
+ });
+ // Submit Shift / Entry Form
+ document.getElementById('entry-form').addEventListener('submit', (e) => {
+ e.preventDefault();
+ const editingId = document.getElementById('editing-entry-id').value;
+ const date = document.getElementById('entry-date').value;
+ const dayOverride = document.getElementById('entry-day-override').value;
+ const type = document.getElementById('entry-type').value;
+ const startTime = document.getElementById('entry-start').value;
+ const endTime = document.getElementById('entry-end').value;
+ const applyNda = type !== 'standby' && document.getElementById('entry-apply-nda').checked;
+ const notes = document.getElementById('entry-notes').value.trim();
+ if (!date) {
+ showToast('Please select a valid date.', 'error');
+ return;
+ }
+ if (type !== 'standby' && (!startTime || !endTime)) {
+ showToast('Please enter start and end times.', 'error');
+ return;
+ }
+ const record = {
+ date,
+ dayOverride,
+ type,
+ startTime: type === 'standby' ? '' : startTime,
+ endTime: type === 'standby' ? '' : endTime,
+  applyNda,
+ notes
+ };
+ if (editingId) {
+ const idx = appState.entries.findIndex(item => item.id === editingId);
+ if (idx !== -1) {
+ appState.entries[idx] = { ...appState.entries[idx], ...record };
+ }
+ showToast('Entry updated');
+ } else {
+ appState.entries.push({
+ id: 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+ ...record
+ });
+ showToast('Entry added');
+ }
+ saveState();
+ resetEntryForm();
+ renderDashboard();
+ });
+ document.getElementById('cancel-edit-btn').addEventListener('click', resetEntryForm);
+ // Table Edit & Delete Actions
+ document.getElementById('entries-table-body').addEventListener('click', async (e) => {
+ const editBtn = e.target.closest('[data-edit-id]');
+ const deleteBtn = e.target.closest('[data-delete-id]');
+ if (editBtn) {
+ const entry = appState.entries.find(item => item.id === editBtn.dataset.editId);
+ if (!entry) return;
+ document.getElementById('editing-entry-id').value = entry.id;
+ document.getElementById('entry-date').value = entry.date;
+ document.getElementById('entry-day-override').value = entry.dayOverride || 'auto';
+ document.getElementById('entry-type').value = entry.type;
+ document.getElementById('entry-start').value = entry.startTime || '18:00';
+ document.getElementById('entry-end').value = entry.endTime || '22:00';
+ document.getElementById('entry-apply-nda').checked = entry.applyNda !== false;
+ document.getElementById('entry-notes').value = entry.notes || '';
+ document.getElementById('form-heading').textContent = 'Edit Logged Entry';
+ document.getElementById('submit-btn-text').textContent = 'Update Entry';
+ document.getElementById('cancel-edit-btn').classList.remove('hidden');
+ updateFormLivePreview();
+ document.getElementById('entry-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+ }
+ if (deleteBtn) {
+  const id = deleteBtn.dataset.deleteId;
+ const confirmed = await showConfirm('Delete Entry?', 'Remove this entry from your monthly calculation?');
+ if (confirmed) {
+ appState.entries = appState.entries.filter(item => item.id !== id);
+ if (document.getElementById('editing-entry-id').value === id) {
+ resetEntryForm();
+ }
+ saveState();
+ renderDashboard();
+ showToast('Entry deleted', 'info');
+ }
+ }
+ });
+ // CSV Export
+ document.getElementById('export-csv-btn').addEventListener('click', () => {
+ const monthEntries = getEntriesForPayPeriod(selectedMonth);
+ const rows = [
+ ['Date', 'Day Rate', 'Type', 'Start', 'End', 'Hours', 'Base Pay (GBP)', 'NDA +25% Hrs', 'NDA +33.33% Hrs', 'NDA Pay (GBP)', 'Standby (GBP)', 'Gross Total (GBP)', 'Notes']
+ ];
+ let ptTotal = 0;
+ monthEntries.forEach(entry => {
+ const res = calculateEntryPay(entry);
+ ptTotal += res.pay;
+ rows.push([
+ entry.date,
+ res.dayLabel,
+ entry.type,
+ entry.startTime || '',
+ entry.endTime || '',
+ res.hours.toFixed(2),
+ res.basePay.toFixed(2),
+ res.nda.nda25Hours.toFixed(2),
+ res.nda.nda33Hours.toFixed(2),
+ res.nda.totalNdaPay.toFixed(2),
+ res.standbyPay.toFixed(2),
+ res.pay.toFixed(2),
+ `"${(entry.notes || '').replace(/"/g, '""')}"`
+ ]);
+ });
+ const ftWage = getFtWageForMonth(selectedMonth);
+ const combinedGross = ftWage + ptTotal;
+ const ded = calculateMonthlyDeductions(combinedGross);
+ rows.push([]);
+ rows.push(['Part-Time Gross Subtotal', '', '', '', '', '', '', '', '', '', '', ptTotal.toFixed(2), '']);
+ rows.push(['Full-Time Gross Wage', '', '', '', '', '', '', '', '', '', '', ftWage.toFixed(2), '']);
+  rows.push(['Combined Gross Pay', '', '', '', '', '', '', '', '', '', '', combinedGross.toFixed(2), '']);
+ rows.push([`Alpha Pension (${(ded.alphaRate * 100).toFixed(2)}%)`, '', '', '', '', '', '', '', '', '', '', (-ded.alphaPension).toFixed(2), '']);
+ rows.push(['Income Tax (PAYE)', '', '', '', '', '', '', '', '', '', '', (-ded.incomeTax).toFixed(2), '']);
+ rows.push(['National Insurance (Cat A)', '', '', '', '', '', '', '', '', '', '', (-ded.nationalInsurance).toFixed(2), '']);
+ rows.push(['Estimated Net Take-Home Pay', '', '', '', '', '', '', '', '', '', '', ded.netPay.toFixed(2), '']);
+ const csv = rows.map(r => r.join(',')).join('\n');
+ const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+ const url = URL.createObjectURL(blob);
+ const link = document.createElement('a');
+ link.href = url;
+ link.download = `pay-summary-${selectedMonth}.csv`;
+ link.click();
+ URL.revokeObjectURL(url);
+ showToast(`Exported pay-summary-${selectedMonth}.csv`);
+ });
+ // JSON Backup
+ document.getElementById('export-json-btn').addEventListener('click', () => {
+ const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+ const url = URL.createObjectURL(blob);
+ const link = document.createElement('a');
+ link.href = url;
+ link.download = `winter-service-pay-backup-${toIsoDate(new Date())}.json`;
+ link.click();
+ URL.revokeObjectURL(url);
+ showToast('JSON backup downloaded');
+ });
+ // JSON Restore
+ document.getElementById('import-json-input').addEventListener('change', (e) => {
+ const file = e.target.files[0];
+ if (!file) return;
+ const reader = new FileReader();
+ reader.onload = (event) => {
+ try {
+ const imported = JSON.parse(event.target.result);
+ if (!imported || typeof imported !== 'object' || !Array.isArray(imported.entries)) {
+ throw new Error('Invalid JSON');
+ }
+ appState = {
+ ...appState,
+ ...imported,
+ rates: { ...DEFAULT_RATES_25_26, ...(imported.rates || {}) },
+ monthlyFtOverrides: imported.monthlyFtOverrides || {},
+ monthlyCutoffOverrides: imported.monthlyCutoffOverrides || {},
+ bankHolidays: mergeBankHolidays(imported.bankHolidays)
+ };
+ saveState();
+  populateSettingsInputs();
+ renderDashboard();
+ showToast('Backup restored');
+ } catch (err) {
+ showToast('Invalid JSON backup file.', 'error');
+ }
+ e.target.value = '';
+ };
+ reader.readAsText(file);
+ });
+ // Sample Entries
+ document.getElementById('load-demo-btn').addEventListener('click', async () => {
+ const confirmed = await showConfirm(
+ 'Load Sample Entries?',
+ `Add sample Winter Service shifts, standby, and call-out entries to ${formatMonthHeading(selectedMonth)}?`
+ );
+ if (!confirmed) return;
+ const { startDate } = getPayPeriodWindow(selectedMonth);
+ const [sy, sm, sd] = startDate.split('-').map(Number);
+ const base = new Date(sy, sm - 1, sd);
+ const addDays = (offset) => {
+ const d = new Date(base);
+ d.setDate(base.getDate() + offset);
+ return toIsoDate(d);
+ };
+ const samples = [
+ { date: addDays(2), dayOverride: 'auto', type: 'shift_standby', startTime: '18:00', endTime: '22:30', applyNda: true, notes: 'Evening grit run + standby' },
+ { date: addDays(5), dayOverride: 'auto', type: 'standby', startTime: '', endTime: '', applyNda: false, notes: 'Weekend standby' },
+ { date: addDays(6), dayOverride: 'auto', type: 'callout', startTime: '02:00', endTime: '05:00', applyNda: true, notes: 'Early frost call-out' },
+ { date: addDays(9), dayOverride: 'auto', type: 'shift', startTime: '21:00', endTime: '04:00', applyNda: true, notes: 'Overnight split NDA shift' }
+ ];
+ samples.forEach((s, i) => {
+ appState.entries.push({
+ id: 'demo_' + Date.now() + '_' + i,
+ ...s
+ });
+ });
+ saveState();
+ renderDashboard();
+ showToast('Sample entries added');
+ });
+ }
+ 
+ document.addEventListener('DOMContentLoaded', () => {
+ loadState();
+ populateSettingsInputs();
+ initEventListeners();
+ renderDashboard();
+ });
+ </script>
+</body>
+</html>
